@@ -1,0 +1,1 @@
+export { HeroSphere } from "./HeroSphere";
