@@ -1,0 +1,292 @@
+.host {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  isolation: isolate;
+  color: #fff;
+  background-image: linear-gradient(to bottom right, #e879f9, #2563eb);
+  user-select: none;
+  touch-action: none;
+}
+
+.canvasHost {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.canvasHost canvas {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.cloudLayer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.cloudLeft,
+.cloudRight {
+  position: absolute;
+  opacity: 0;
+  transition: opacity 1.2s ease, transform 2s ease;
+}
+
+.cloudLeft {
+  left: 7rem;
+  bottom: -10rem;
+  width: min(30rem, 72vw);
+  transform: translate(10rem, -10rem);
+}
+
+.cloudRight {
+  right: -5rem;
+  top: 12rem;
+  width: min(24rem, 58vw);
+  transform: translate(-10rem, 10rem);
+}
+
+.cloudVisible .cloudLeft,
+.cloudVisible .cloudRight {
+  opacity: 1;
+  transform: translate(0, 0);
+}
+
+.hint {
+  position: absolute;
+  z-index: 5;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 16rem;
+  height: 3.5rem;
+  padding: 0.625rem 1rem;
+  border-radius: 1.5rem;
+  background: rgba(245, 245, 245, 0.62);
+  backdrop-filter: blur(16px);
+  color: #404040;
+  transform: translate(-50%, -50%);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  pointer-events: none;
+}
+
+.hintDesktop {
+  left: calc(50% + 150px);
+}
+
+.hintMobile {
+  top: calc(50% + 200px);
+}
+
+.hintHidden {
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.8);
+}
+
+.hintIcon {
+  position: relative;
+  width: 2.25rem;
+  height: 2.25rem;
+  flex: none;
+  border-radius: 999px;
+  background: #007aff;
+  color: #f5f5f8;
+  display: grid;
+  place-items: center;
+}
+
+.hintText {
+  font-size: 1rem;
+  line-height: 1.25;
+  font-weight: 400;
+}
+
+.popupMask {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(8, 12, 28, 0.18);
+  backdrop-filter: blur(2px);
+  animation: fadeIn 0.2s ease both;
+}
+
+.popup {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  width: min(40rem, 91.666%);
+  max-height: 95%;
+  padding: 2rem 1.25rem;
+  border-radius: 30px;
+  border: 1px solid #f5f5f5;
+  background: #fff;
+  color: #404040;
+  box-shadow: 0 20px 50px rgba(10, 20, 50, 0.18);
+  animation: popIn 0.22s ease both;
+}
+
+.popupClose {
+  position: absolute;
+  right: 1.25rem;
+  top: 2rem;
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 999px;
+  background: #2563eb;
+  color: #fff;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.popupClose:hover {
+  background: transparent;
+  color: #404040;
+  box-shadow: inset 0 0 0 2px #404040;
+}
+
+.popupTitle {
+  margin: 0 0 0.5rem;
+  max-width: calc(100% - 3rem);
+  font-size: clamp(2.4rem, 6vw, 4.5rem);
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+}
+
+.popupImage {
+  width: 9rem;
+  aspect-ratio: 1;
+  flex: none;
+  overflow: hidden;
+  border-radius: 0.75rem;
+  background: #f4f4f5;
+}
+
+.popupImage img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.popupBody {
+  position: relative;
+  width: 100%;
+  overflow-y: auto;
+  margin: 0.5rem 0 1rem;
+  max-height: min(36vh, 320px);
+}
+
+.popupBody p {
+  margin: 0;
+  white-space: pre-wrap;
+  font-size: 0.95rem;
+  line-height: 1.55;
+}
+
+.popupTopFade,
+.popupBottomFade {
+  position: sticky;
+  left: 0;
+  right: 0;
+  height: 1rem;
+  pointer-events: none;
+}
+
+.popupTopFade {
+  top: 0;
+  background: linear-gradient(to top, transparent, #fff);
+}
+
+.popupBottomFade {
+  bottom: 0;
+  background: linear-gradient(to bottom, transparent, #fff);
+}
+
+.popupLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  flex: none;
+  align-self: stretch;
+  padding: 1rem 1.5rem;
+  border-radius: 60px;
+  background: #2563eb;
+  color: #fff;
+  text-decoration: none;
+  text-transform: uppercase;
+  font-size: 0.95rem;
+  letter-spacing: 0.04em;
+  transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.popupLink:hover {
+  background: transparent;
+  color: #404040;
+  box-shadow: inset 0 0 0 2px #404040;
+}
+
+.errorBanner {
+  position: absolute;
+  z-index: 9;
+  left: 16px;
+  right: 16px;
+  bottom: 16px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(20, 20, 30, 0.82);
+  color: #fff;
+  font-size: 13px;
+  line-height: 1.45;
+  backdrop-filter: blur(8px);
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes popIn {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .cloudLeft {
+    left: 1.5rem;
+    bottom: -8rem;
+  }
+
+  .cloudRight {
+    top: 20rem;
+  }
+
+  .popup {
+    width: 91.666%;
+  }
+}

@@ -45,6 +45,15 @@ export const demos: DemoEntry[] = [
     status: "ready",
     href: "/demos/terminal-demo",
   },
+  {
+    slug: "geo-globe",
+    title: "GeoGlobe",
+    subtitle: "3D 地球 · 拖拽旋转 · 故事图标 · HDR 环境光",
+    source: "Three.js · GLB",
+    tags: ["three", "globe", "gltf"],
+    status: "ready",
+    href: "/demos/geo-globe",
+  },
 ];
 
 export function getDemo(slug: string) {
