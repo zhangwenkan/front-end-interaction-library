@@ -54,6 +54,15 @@ export const demos: DemoEntry[] = [
     status: "ready",
     href: "/demos/geo-globe",
   },
+  {
+    slug: "trevor-head",
+    title: "TrevorHead",
+    subtitle: "撕开脑袋 · 眼睛跟随 · 脑中物件 · 滚动掀脸",
+    source: "Three.js · GSAP · KTX2",
+    tags: ["three", "shader", "scroll", "gsap"],
+    status: "ready",
+    href: "/demos/trevor-head",
+  },
 ];
 
 export function getDemo(slug: string) {

@@ -2,24 +2,27 @@
   display: grid;
   grid-template-columns: 280px minmax(0, 1fr);
   width: 100%;
-  height: 100dvh;
-  overflow: hidden;
+  /* 不再锁死 100dvh：长 hero（trevor-head）需要整页继续往下滚 */
+  min-height: 100dvh;
   background: #f7f6f2;
   color: #0a0a0a;
 }
 
 .sidebar {
-  position: relative;
+  position: sticky;
+  top: 0;
   z-index: 20;
   display: flex;
   flex-direction: column;
   gap: 20px;
-  height: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
   padding: 20px 16px;
   border-right: 1px solid rgba(10, 10, 10, 0.08);
   background: rgba(255, 255, 255, 0.88);
   backdrop-filter: blur(14px);
   overflow: auto;
+  align-self: start;
 }
 
 .brand {
@@ -140,9 +143,9 @@
 .stage {
   position: relative;
   min-width: 0;
-  min-height: 0;
-  height: 100%;
-  overflow: hidden;
+  min-height: 100dvh;
+  /* 内容自己撑高度；滚动交给 window，和原站一致 */
+  overflow: visible;
   background: #f7f6f2;
 }
 

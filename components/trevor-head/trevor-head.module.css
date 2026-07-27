@@ -1,0 +1,152 @@
+/*
+  对齐原站「离开第一屏」体感：
+  1) hero track 很长：sticky 钉住 + 撕标签
+  2) track 滚完后 sticky 被推走
+  3) 后面才是真正的第二屏（空白）
+*/
+
+.page {
+  width: 100%;
+  background: #1d2440;
+  color: #f9fcf4;
+}
+
+/* sticky 的 containing block：只包舞台 + pin 行程，不包含第二屏 */
+.track {
+  position: relative;
+  width: 100%;
+  /*
+    原站 .section.hero_wrap.is-home { min-height: 150svh }
+    peel ST:  start top top → end bottom top（行程 = fullHeight）
+    cam  ST:  start top top → end top+=(fullHeight-viewH) top
+              cameraOffset.y: 0 → (fullHeight - viewH)
+    sticky 100vh 复刻钉住：150svh → 钉住约半屏后被推走进入第二屏。
+  */
+  min-height: 150vh;
+  min-height: 150svh;
+  height: 150vh;
+  height: 150svh;
+  background: #1d2440;
+}
+
+.stage {
+  position: sticky;
+  top: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  isolation: isolate;
+  background: #1d2440;
+  z-index: 2;
+}
+
+.canvasHost {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.canvasHost canvas {
+  width: 100% !important;
+  height: 100% !important;
+  display: block;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: clamp(1.25rem, 3vw, 2.5rem);
+}
+
+.kicker {
+  margin: 0;
+  font-size: 0.75rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.72;
+}
+
+.title {
+  margin: 0.4rem 0 0;
+  max-width: 12em;
+  font-size: clamp(1.8rem, 4vw, 3rem);
+  line-height: 1.15;
+  font-weight: 650;
+  white-space: pre-line;
+}
+
+.hint {
+  align-self: flex-start;
+  max-width: 24rem;
+  padding: 0.7rem 1rem;
+  border-radius: 999px;
+  background: rgba(249, 252, 244, 0.12);
+  backdrop-filter: blur(12px);
+  font-size: 0.85rem;
+  line-height: 1.35;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+
+.hintReady {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.hintHidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.errorBanner {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  bottom: 1.5rem;
+  transform: translateX(-50%);
+  max-width: min(36rem, calc(100% - 2rem));
+  padding: 0.75rem 1rem;
+  border-radius: 0.75rem;
+  background: rgba(180, 40, 60, 0.92);
+  color: #fff;
+  font-size: 0.9rem;
+}
+
+/* track 结束后的真正第二屏 */
+.secondScreen {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  color: rgba(249, 252, 244, 0.55);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-size: 0.8rem;
+  background: radial-gradient(
+    120% 90% at 50% 20%,
+    #2a3358 0%,
+    #1d2440 50%,
+    #12162a 100%
+  );
+}
+
+.secondScreen strong {
+  font-size: 1.25rem;
+  letter-spacing: 0.08em;
+  color: rgba(249, 252, 244, 0.85);
+  font-weight: 600;
+  text-transform: none;
+}

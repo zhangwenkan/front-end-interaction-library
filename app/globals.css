@@ -5,8 +5,11 @@ body {
   margin: 0;
   padding: 0;
   width: 100%;
-  height: 100%;
-  overflow: hidden;
+  min-height: 100%;
+  /*
+    不要在 html/body 上写 overflow-x:hidden —— Chrome 会因此禁用 position:sticky。
+    原站是 document 自然滚动 + sticky/fixed 画面。
+  */
   font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui,
     sans-serif;
   background: #f7f6f2;
