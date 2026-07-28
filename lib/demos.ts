@@ -90,6 +90,15 @@ export const demos: DemoEntry[] = [
     status: "ready",
     href: "/demos/moon-morph",
   },
+  {
+    slug: "snake-grid",
+    title: "SnakeGrid",
+    subtitle: "彩色格子蛇迹 · 转弯折行 · 黄口吞食 · 碎块爆发",
+    source: "Canvas 2D",
+    tags: ["canvas", "snake", "grid", "background"],
+    status: "ready",
+    href: "/demos/snake-grid",
+  },
 ];
 
 export function getDemo(slug: string) {
