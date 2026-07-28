@@ -81,6 +81,15 @@ export const demos: DemoEntry[] = [
     status: "ready",
     href: "/demos/cloud-intro",
   },
+  {
+    slug: "moon-morph",
+    title: "MoonMorph",
+    subtitle: "粒子聚拢 · 日月同辉 · 自转 · 文字变形 · 波浪切开",
+    source: "Canvas 2D",
+    tags: ["particles", "moon", "morph", "intro"],
+    status: "ready",
+    href: "/demos/moon-morph",
+  },
 ];
 
 export function getDemo(slug: string) {
