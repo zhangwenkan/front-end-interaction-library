@@ -99,6 +99,15 @@ export const demos: DemoEntry[] = [
     status: "ready",
     href: "/demos/snake-grid",
   },
+  {
+    slug: "model-cards",
+    title: "ModelCards",
+    subtitle: "单卡右上粉蓝流动彩线 · hover 提亮 · 点击波纹",
+    source: "CSS · SVG",
+    tags: ["card", "wave", "css"],
+    status: "ready",
+    href: "/demos/model-cards",
+  },
 ];
 
 export function getDemo(slug: string) {
