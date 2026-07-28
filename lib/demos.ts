@@ -66,11 +66,20 @@ export const demos: DemoEntry[] = [
   {
     slug: "menu-burst",
     title: "MenuBurst",
-    subtitle: "右上角圆形展开 · 交错菜单入场 · 页面滚动锁定",
+    subtitle: "右上圆形展开 · 交错菜单入场 · 页面滚动锁定",
     source: "CSS · State",
     tags: ["menu", "burst", "overlay"],
     status: "ready",
     href: "/demos/menu-burst",
+  },
+  {
+    slug: "cloud-intro",
+    title: "CloudIntro",
+    subtitle: "点击先合拢遮住 · 再径向飞散 · 入场覆盖散开",
+    source: "CSS · SVG",
+    tags: ["cloud", "cover", "scatter"],
+    status: "ready",
+    href: "/demos/cloud-intro",
   },
 ];
 

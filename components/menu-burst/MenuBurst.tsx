@@ -22,7 +22,8 @@ export function MenuBurst() {
   const unlockTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setHasEntered(true), 30);
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const timer = window.setTimeout(() => setHasEntered(true), reduce ? 0 : 30);
     return () => window.clearTimeout(timer);
   }, []);
 
@@ -58,11 +59,14 @@ export function MenuBurst() {
   return (
     <main className={styles.page}>
       <div className={styles.grain} aria-hidden="true" />
-      <p className={styles.eyebrow}>Menu burst</p>
-      <h1 className={styles.title}>Right-top menu</h1>
-      <p className={styles.lead}>
-        点击右上角按钮，观察圆形菜单从触点展开与列表错峰入场。
-      </p>
+
+      <div className={styles.content}>
+        <p className={styles.eyebrow}>Menu burst</p>
+        <h1 className={styles.title}>Right-top menu</h1>
+        <p className={styles.lead}>
+          点击右上角按钮，观察圆形菜单从触点展开与列表错峰入场。
+        </p>
+      </div>
 
       <div
         className={`${styles.menuLayer} ${hasEntered ? styles.menuEntered : ""} ${isOpen ? styles.menuOpen : ""}`}

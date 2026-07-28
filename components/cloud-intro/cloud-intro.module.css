@@ -1,0 +1,216 @@
+.page {
+  --cloud-unit: calc(100dvh / 800);
+  --cloud-orange: #ee7602;
+  --cloud-black: #363636;
+
+  position: relative;
+  min-height: 100dvh;
+  overflow: clip;
+  padding: clamp(32px, 7vw, 104px);
+  background: #f9f7f3;
+  color: var(--cloud-black);
+}
+
+.grain {
+  position: absolute;
+  inset: 0;
+  opacity: 0.18;
+  pointer-events: none;
+  background-image: radial-gradient(rgba(89, 55, 21, 0.2) 0.7px, transparent 0.7px);
+  background-size: 5px 5px;
+}
+
+.content {
+  position: relative;
+  z-index: 1;
+  opacity: 0;
+}
+
+.contentEntered {
+  opacity: 1;
+  transition: opacity 0.6s ease;
+}
+
+.eyebrow {
+  margin: 0 0 12px;
+  color: var(--cloud-orange);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.title {
+  max-width: 10ch;
+  margin: 0;
+  font-size: clamp(54px, 9vw, 144px);
+  line-height: 0.86;
+  letter-spacing: -0.09em;
+}
+
+.lead {
+  max-width: 30rem;
+  margin: 32px 0 0;
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.replay {
+  margin-top: 24px;
+  padding: 10px 16px;
+  border: 1px solid rgba(54, 54, 54, 0.2);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--cloud-black);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.replay:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.phase {
+  margin: 12px 0 0;
+  font-size: 12px;
+  color: rgba(54, 54, 54, 0.55);
+}
+
+.cloudPlane {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  margin: auto;
+  width: max(37.5vh, 20.8333333333vw);
+  height: max(37.5vh, 20.8333333333vw);
+  pointer-events: none;
+  user-select: none;
+}
+
+.cloud {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.cloudWrap {
+  transform: var(--wrap);
+}
+
+.cloudInner {
+  transform: translateZ(0);
+  will-change: transform;
+}
+
+/* Cover-in (page transition plane): 1s gather */
+.modeCover .cloud:nth-of-type(3n - 2) .cloudInner {
+  transition: transform 1s cubic-bezier(0.87, 0, 0.13, 1);
+}
+
+.modeCover .cloud:nth-of-type(3n - 1) .cloudInner {
+  transition: transform 1s cubic-bezier(0.83, 0, 0.17, 1);
+}
+
+.modeCover .cloud:nth-of-type(3n) .cloudInner {
+  transition: transform 1s cubic-bezier(0.37, 0, 0.63, 1);
+}
+
+/* Scatter-out (loading plane): 2s fly away */
+.modeScatter .cloud:nth-of-type(3n - 2) .cloudInner {
+  transition: transform 2s cubic-bezier(0.87, 0, 0.13, 1);
+}
+
+.modeScatter .cloud:nth-of-type(3n - 1) .cloudInner {
+  transition: transform 2s cubic-bezier(0.83, 0, 0.17, 1);
+}
+
+.modeScatter .cloud:nth-of-type(3n) .cloudInner {
+  transition: transform 2s cubic-bezier(0.37, 0, 0.63, 1);
+}
+
+.isOutside .cloudInner {
+  transform: var(--hide);
+}
+
+.isCovered .cloudInner {
+  transform: translateZ(0);
+}
+
+.cloudSvg {
+  display: flex;
+  width: var(--svg-w);
+  height: var(--svg-h);
+}
+
+.cloudSvg svg {
+  width: 100%;
+  height: 100%;
+}
+
+.cloud:nth-of-type(3n - 2) .cloudSvg {
+  animation: isHorizontal1 2s ease-in-out infinite alternate;
+}
+
+.cloud:nth-of-type(3n - 2) .cloudSvg svg {
+  animation: isVertical 1.8s ease-in-out infinite alternate;
+}
+
+.cloud:nth-of-type(3n - 1) .cloudSvg {
+  animation: isHorizontal2 1.8s ease-in-out infinite alternate;
+}
+
+.cloud:nth-of-type(3n - 1) .cloudSvg svg {
+  animation: isVertical 1.4s ease-in-out infinite alternate;
+}
+
+.cloud:nth-of-type(3n) .cloudSvg {
+  animation: isHorizontal1 1.8s ease-in-out infinite alternate;
+}
+
+.cloud:nth-of-type(3n) .cloudSvg svg {
+  animation: isVertical 2s ease-in-out infinite alternate;
+}
+
+@keyframes isHorizontal1 {
+  from {
+    transform: translateX(calc(-3 * var(--cloud-unit)));
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes isHorizontal2 {
+  from {
+    transform: translateX(calc(3 * var(--cloud-unit)));
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes isVertical {
+  from {
+    transform: translateY(calc(-10 * var(--cloud-unit)));
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cloudInner,
+  .cloudSvg,
+  .cloudSvg svg,
+  .content {
+    transition-duration: 0ms !important;
+    animation: none !important;
+  }
+
+  .content {
+    opacity: 1;
+  }
+}

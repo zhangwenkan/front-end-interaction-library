@@ -23,9 +23,7 @@
   background-size: 5px 5px;
 }
 
-.eyebrow,
-.title,
-.lead {
+.content {
   position: relative;
   z-index: 1;
 }
@@ -454,6 +452,7 @@
   .menuPageName {
     transition-duration: 0ms !important;
     transition-delay: 0ms !important;
+    animation: none !important;
   }
 
   .menuLayer,
