@@ -95,6 +95,12 @@
   border-color: rgba(20, 20, 24, 0.28);
 }
 
+.actions button.actionActive {
+  background: rgba(20, 20, 24, 0.9);
+  border-color: rgba(20, 20, 24, 0.9);
+  color: #fff;
+}
+
 .actions button:disabled {
   opacity: 0.45;
   cursor: default;
@@ -110,5 +116,11 @@
   .actions button:hover {
     background: rgba(30, 30, 34, 0.85);
     border-color: rgba(232, 232, 235, 0.3);
+  }
+
+  .actions button.actionActive {
+    background: rgba(232, 232, 235, 0.92);
+    border-color: rgba(232, 232, 235, 0.92);
+    color: #0e0e10;
   }
 }
