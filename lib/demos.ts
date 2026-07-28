@@ -63,6 +63,15 @@ export const demos: DemoEntry[] = [
     status: "ready",
     href: "/demos/trevor-head",
   },
+  {
+    slug: "menu-burst",
+    title: "MenuBurst",
+    subtitle: "右上角圆形展开 · 交错菜单入场 · 页面滚动锁定",
+    source: "CSS · State",
+    tags: ["menu", "burst", "overlay"],
+    status: "ready",
+    href: "/demos/menu-burst",
+  },
 ];
 
 export function getDemo(slug: string) {

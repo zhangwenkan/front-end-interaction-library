@@ -27,6 +27,7 @@ a {
   color: inherit;
 }
 
-body.is-intro-lock {
+body.is-intro-lock,
+body.is-menu-open {
   overflow: hidden;
 }
