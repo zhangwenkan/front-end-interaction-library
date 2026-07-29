@@ -108,6 +108,15 @@ export const demos: DemoEntry[] = [
     status: "ready",
     href: "/demos/model-cards",
   },
+  {
+    slug: "liquid-glass",
+    title: "LiquidGlass",
+    subtitle: "固定头部液体玻璃 · 粘液选框 · SVG 折射",
+    source: "SVG · CSS",
+    tags: ["glass", "tabs", "header", "svg-filter"],
+    status: "ready",
+    href: "/demos/liquid-glass",
+  },
 ];
 
 export function getDemo(slug: string) {
