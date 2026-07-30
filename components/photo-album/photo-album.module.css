@@ -1,0 +1,230 @@
+.host {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  isolation: isolate;
+  color: #f8fafc;
+  background:
+    radial-gradient(
+      100% 70% at 50% 4%,
+      rgba(255, 255, 255, 0.16) 0%,
+      rgba(255, 255, 255, 0) 62%
+    ),
+    radial-gradient(130% 90% at 50% 0%, #47597a 0%, #24314c 46%, #131c30 100%);
+  user-select: none;
+  touch-action: none;
+}
+
+.dragLayer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  cursor: grab;
+}
+
+.dragLayer:active {
+  cursor: grabbing;
+}
+
+.dragProxy {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  opacity: 0;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 18px 18px 16px;
+}
+
+.meta {
+  max-width: min(520px, 92%);
+}
+
+.kicker {
+  margin: 0 0 6px;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(248, 250, 252, 0.62);
+}
+
+.title {
+  margin: 0;
+  font-size: clamp(18px, 2.4vw, 28px);
+  line-height: 1.25;
+  font-weight: 600;
+  text-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+
+.actions {
+  pointer-events: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.actions button,
+.fileBtn {
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  padding: 10px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #0f172a;
+  background: rgba(248, 250, 252, 0.92);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+  transition:
+    transform 0.18s ease,
+    background 0.18s ease,
+    opacity 0.18s ease;
+}
+
+.actions button:hover:not(:disabled),
+.fileBtn:hover {
+  transform: translateY(-1px);
+  background: #fff;
+}
+
+.actions button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.fileBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fileBtn input {
+  display: none;
+}
+
+.nav {
+  pointer-events: auto;
+  display: flex;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.pageBadge {
+  pointer-events: none;
+  margin-left: 4px;
+  padding: 10px 14px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(248, 250, 252, 0.12);
+  backdrop-filter: blur(10px);
+  font-size: 12px;
+  color: rgba(248, 250, 252, 0.88);
+}
+
+.hint {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  padding: 12px 18px;
+  border-radius: 999px;
+  background: rgba(248, 250, 252, 0.88);
+  color: #334155;
+  font-size: 14px;
+  font-weight: 500;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.28);
+  transition:
+    opacity 0.25s ease,
+    transform 0.25s ease;
+}
+
+.hintHidden {
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.92);
+}
+
+.enterBtn {
+  pointer-events: auto;
+  position: absolute;
+  z-index: 6;
+  left: 50%;
+  bottom: 22%;
+  transform: translateX(-50%);
+  border: 0;
+  border-radius: 999px;
+  padding: 14px 28px;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #0f172a;
+  background: #f8fafc;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+  transition:
+    transform 0.2s ease,
+    opacity 0.2s ease,
+    background 0.2s ease;
+}
+
+.enterBtn:hover {
+  transform: translateX(-50%) translateY(-2px);
+  background: #fff;
+}
+
+.enterBtnHidden {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%) translateY(8px);
+}
+
+.errorBanner {
+  position: absolute;
+  z-index: 9;
+  left: 16px;
+  right: 16px;
+  bottom: 16px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(20, 20, 30, 0.82);
+  color: #fff;
+  font-size: 13px;
+  line-height: 1.45;
+  backdrop-filter: blur(8px);
+}
+
+@media (max-width: 720px) {
+  .overlay {
+    padding: 14px 12px 12px;
+  }
+
+  .actions {
+    gap: 8px;
+  }
+
+  .actions button,
+  .fileBtn,
+  .pageBadge {
+    padding: 9px 12px;
+    font-size: 12px;
+  }
+
+  .enterBtn {
+    bottom: 18%;
+    padding: 12px 22px;
+  }
+}

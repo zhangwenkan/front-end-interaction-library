@@ -117,6 +117,15 @@ export const demos: DemoEntry[] = [
     status: "ready",
     href: "/demos/liquid-glass",
   },
+  {
+    slug: "photo-album",
+    title: "PhotoAlbum",
+    subtitle: "立体书本翻页 · 对开相册 · 照片加载 · morph 弯折",
+    source: "Three.js · GSAP · GLB",
+    tags: ["three", "book", "album", "gsap", "morph"],
+    status: "ready",
+    href: "/demos/photo-album",
+  },
 ];
 
 export function getDemo(slug: string) {
