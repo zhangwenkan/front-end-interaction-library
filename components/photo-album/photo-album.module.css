@@ -44,7 +44,7 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 18px 18px 16px;
+  padding: 18px 18px 138px;
 }
 
 .meta {
@@ -192,6 +192,101 @@
   transform: translateX(-50%) translateY(8px);
 }
 
+.shelf {
+  position: absolute;
+  z-index: 6;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+  padding: 14px 18px 16px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(248, 250, 252, 0.26) transparent;
+  background: linear-gradient(
+    to top,
+    rgba(9, 14, 26, 0.82) 0%,
+    rgba(9, 14, 26, 0.5) 58%,
+    rgba(9, 14, 26, 0) 100%
+  );
+}
+
+.shelf::-webkit-scrollbar {
+  height: 6px;
+}
+
+.shelf::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(248, 250, 252, 0.26);
+}
+
+.shelfItem {
+  appearance: none;
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: rgba(248, 250, 252, 0.6);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition:
+    transform 0.18s ease,
+    color 0.18s ease;
+}
+
+.shelfItem:hover:not(:disabled) {
+  transform: translateY(-3px);
+  color: #fff;
+}
+
+.shelfItem:disabled {
+  cursor: not-allowed;
+}
+
+.shelfThumb {
+  display: block;
+  width: 56px;
+  height: 75px;
+  object-fit: cover;
+  border-radius: 4px;
+  outline: 1px solid rgba(248, 250, 252, 0.14);
+  outline-offset: -1px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+  opacity: 0.72;
+  transition:
+    opacity 0.18s ease,
+    outline 0.18s ease;
+}
+
+.shelfItem:hover:not(:disabled) .shelfThumb {
+  opacity: 1;
+}
+
+.shelfItemActive {
+  color: #fff;
+}
+
+.shelfItemActive .shelfThumb {
+  opacity: 1;
+  outline: 2px solid rgba(248, 250, 252, 0.92);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.55);
+}
+
+.shelfName {
+  white-space: nowrap;
+}
+
 .errorBanner {
   position: absolute;
   z-index: 9;
@@ -209,7 +304,7 @@
 
 @media (max-width: 720px) {
   .overlay {
-    padding: 14px 12px 12px;
+    padding: 14px 12px 118px;
   }
 
   .actions {
@@ -223,8 +318,18 @@
     font-size: 12px;
   }
 
+  .shelf {
+    gap: 8px;
+    padding: 12px 12px 14px;
+  }
+
+  .shelfThumb {
+    width: 46px;
+    height: 62px;
+  }
+
   .enterBtn {
-    bottom: 18%;
+    bottom: 24%;
     padding: 12px 22px;
   }
 }

@@ -3,6 +3,7 @@ import { Draggable } from "gsap/Draggable";
 import { InertiaPlugin } from "gsap/InertiaPlugin";
 import {
   AmbientLight,
+  BufferGeometry,
   ClampToEdgeWrapping,
   Color,
   DirectionalLight,
@@ -10,6 +11,7 @@ import {
   LinearFilter,
   MathUtils,
   Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
   MeshPhysicalMaterial,
   NeutralToneMapping,
@@ -27,7 +29,6 @@ import {
   WebGLRenderer,
   type Material,
 } from "three";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 
 gsap.registerPlugin(Draggable, InertiaPlugin);
@@ -40,6 +41,8 @@ export type PhotoAlbumOptions = {
   hostEl: HTMLElement;
   dragEl: HTMLElement;
   photos?: string[];
+  /** 书皮封面图；比例与书皮不一致时自动居中留边，默认用内置 cover.png */
+  coverUrl?: string;
   /** interior spreads (= physical sheets that flip after cover) */
   sheetCount?: number;
   onReady?: () => void;
@@ -64,6 +67,8 @@ export type BookController = {
     mode?: "append" | "replace",
   ) => Promise<{ start: number; written: number; capacity: number }>;
   clearPhotos: () => void;
+  /** 换书皮封面（封底不动）。比例不一致时居中留边，不裁掉标题 */
+  setCover: (url: string) => Promise<void>;
   openBook: () => void;
 };
 
@@ -155,6 +160,11 @@ const PHOTO_INSET = 0.055;
 const BOOK_FIT_TIGHTEN = 0.8;
 const PHOTO_TEX_W = 1024;
 const PHOTO_TEX_H = Math.round(PHOTO_TEX_W / PAGE_FACE_ASPECT);
+
+/** 书皮网格是 1.05(x) × 1.2(z)，封面贴图必须按这个比例画，否则插画会横向变形 */
+const COVER_ASPECT = 1.05 / 1.2;
+const COVER_TEX_H = 1200;
+const COVER_TEX_W = Math.round(COVER_TEX_H * COVER_ASPECT);
 
 /** 相片塑封袋在单页画布内的矩形，遮罩与彩图必须用同一份计算 */
 function sleeveRect(w: number, h: number) {
@@ -477,6 +487,339 @@ function composePhotoOnPaper(
   return configurePhotoTexture(tex, anisotropy);
 }
 
+/** 封面留白：统一的浅暖灰，所有相册共用，读作印刷底色而不是某本书的取色 */
+const COVER_MAT_COLOR = "#e8e4dd";
+
+/**
+ * 把任意比例的封面插画放进书皮比例（COVER_ASPECT）的贴图里：
+ * 整幅按 contain 完整显示，短边方向用统一浅暖灰补齐，国名标题不会被裁掉。
+ * 贴图只负责印刷内容，反光/金属感一律交给材质参数和环境光。
+ */
+function composeCoverArt(
+  source: HTMLImageElement | HTMLCanvasElement | ImageBitmap,
+  anisotropy: number,
+): Texture {
+  const canvas = document.createElement("canvas");
+  canvas.width = COVER_TEX_W;
+  canvas.height = COVER_TEX_H;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return configurePhotoTexture(new Texture(source), anisotropy);
+
+  ctx.fillStyle = COVER_MAT_COLOR;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  const { w: iw, h: ih } = getImageSize(source);
+  const scale = Math.min(canvas.width / iw, canvas.height / ih);
+  const dw = Math.round(iw * scale);
+  const dh = Math.round(ih * scale);
+  const dx = Math.round((canvas.width - dw) / 2);
+  const dy = Math.round((canvas.height - dh) / 2);
+  ctx.drawImage(source as CanvasImageSource, dx, dy, dw, dh);
+
+  // 印刷品的图文边界会有一道极淡的暗边，留一线避免插画直接浮在底色上
+  ctx.strokeStyle = "rgba(84, 74, 60, 0.14)";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(dx + 1, dy + 1, dw - 2, dh - 2);
+
+  return configurePhotoTexture(new Texture(canvas), anisotropy);
+}
+
+/** 书皮几何的材质槽：0=印刷面 1=书板侧面 2=书脊 */
+const COVER_SLOT_FACE = 0;
+const COVER_SLOT_EDGE = 1;
+const COVER_SLOT_SPINE = 2;
+
+/**
+ * Procedural texture generators for enhanced book realism
+ * All textures generated at runtime to avoid extra asset downloads
+ */
+
+/** Generate a fabric/linen normal map for cover material */
+function makeFabricNormalTexture(): Texture {
+  const size = 512;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const tex = new Texture(canvas);
+  const ctx = canvas.getContext("2d");
+  if (ctx) {
+    // Base linen weave pattern
+    ctx.fillStyle = "#8080ff"; // Neutral normal
+    ctx.fillRect(0, 0, size, size);
+
+    // Warp threads (vertical)
+    for (let x = 0; x < size; x += 3) {
+      const alpha = 0.02 + Math.random() * 0.015;
+      ctx.fillStyle = `rgba(128, 128, 255, ${alpha})`;
+      ctx.fillRect(x, 0, 1 + Math.random(), size);
+    }
+
+    // Weft threads (horizontal) - slightly different spacing
+    for (let y = 0; y < size; y += 4) {
+      const alpha = 0.015 + Math.random() * 0.01;
+      ctx.fillStyle = `rgba(128, 128, 255, ${alpha})`;
+      ctx.fillRect(0, y, size, 1);
+    }
+
+    // Add subtle cross-hatch for fabric feel
+    ctx.globalCompositeOperation = "overlay";
+    for (let i = 0; i < 200; i++) {
+      const x = Math.random() * size;
+      const y = Math.random() * size;
+      const w = 2 + Math.random() * 3;
+      const h = 2 + Math.random() * 3;
+      const alpha = 0.01 + Math.random() * 0.02;
+      ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+      ctx.fillRect(x, y, w, h);
+    }
+  }
+  tex.flipY = false;
+  tex.wrapS = RepeatWrapping;
+  tex.wrapT = RepeatWrapping;
+  tex.minFilter = LinearFilter;
+  tex.magFilter = LinearFilter;
+  tex.repeat.set(4, 4);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/** Generate leather grain normal map for premium feel */
+function makeLeatherNormalTexture(): Texture {
+  const size = 512;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const tex = new Texture(canvas);
+  const ctx = canvas.getContext("2d");
+  if (ctx) {
+    ctx.fillStyle = "#8080ff";
+    ctx.fillRect(0, 0, size, size);
+
+    // Leather grain - organic cellular pattern
+    for (let i = 0; i < 800; i++) {
+      const x = Math.random() * size;
+      const y = Math.random() * size;
+      const r = 2 + Math.random() * 6;
+      const alpha = 0.02 + Math.random() * 0.03;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+      ctx.fill();
+    }
+
+    // Subtle directional streaks
+    ctx.globalCompositeOperation = "overlay";
+    for (let i = 0; i < 100; i++) {
+      const x = Math.random() * size;
+      const y = Math.random() * size;
+      const w = 20 + Math.random() * 60;
+      const h = 0.5 + Math.random() * 1.5;
+      const angle = (Math.random() - 0.5) * 0.3;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.fillStyle = `rgba(255, 255, 255, ${0.01 + Math.random() * 0.015})`;
+      ctx.fillRect(-w/2, -h/2, w, h);
+      ctx.restore();
+    }
+  }
+  tex.flipY = false;
+  tex.wrapS = RepeatWrapping;
+  tex.wrapT = RepeatWrapping;
+  tex.minFilter = LinearFilter;
+  tex.magFilter = LinearFilter;
+  tex.repeat.set(3, 3);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/** Generate paper fiber normal map for interior pages */
+function makePaperFiberNormalTexture(): Texture {
+  const size = 512;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const tex = new Texture(canvas);
+  const ctx = canvas.getContext("2d");
+  if (ctx) {
+    ctx.fillStyle = "#8080ff";
+    ctx.fillRect(0, 0, size, size);
+
+    // Paper fibers - fine random noise with directional bias
+    const imgData = ctx.createImageData(size, size);
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        // Simplex-like noise approximation for paper fibers
+        const n1 = Math.sin(x * 0.1 + y * 0.03) * 0.5;
+        const n2 = Math.sin(x * 0.05 - y * 0.07) * 0.3;
+        const n3 = Math.sin(x * 0.3) * Math.cos(y * 0.2) * 0.2;
+        const n = n1 + n2 + n3;
+
+        // Convert to normal map (perturb Z slightly)
+        const nx = (Math.sin(x * 0.15) * 0.01);
+        const ny = (Math.cos(y * 0.12) * 0.01);
+        const nz = 1.0;
+        const len = Math.hypot(nx, ny, nz);
+
+        const i = (y * size + x) * 4;
+        imgData.data[i] = Math.round(((nx / len) * 0.5 + 0.5) * 255);
+        imgData.data[i + 1] = Math.round(((ny / len) * 0.5 + 0.5) * 255);
+        imgData.data[i + 2] = Math.round((1 / len) * 255);
+        imgData.data[i + 3] = 255;
+      }
+    }
+    ctx.putImageData(imgData, 0, 0);
+  }
+  tex.flipY = false;
+  tex.wrapS = RepeatWrapping;
+  tex.wrapT = RepeatWrapping;
+  tex.minFilter = LinearFilter;
+  tex.magFilter = LinearFilter;
+  tex.repeat.set(6, 6);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/** Generate spine bands/hubs texture (raised bands on book spine) */
+function makeSpineBandsTexture(): Texture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 1024;
+  const tex = new Texture(canvas);
+  const ctx = canvas.getContext("2d");
+  if (ctx) {
+    // Base spine leather/cloth
+    ctx.fillStyle = "#4a3d2e";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Raised bands (typically 5-6 bands on a book)
+    const bandCount = 5;
+    const bandHeight = 30;
+    const gap = (canvas.height - bandCount * bandHeight) / (bandCount + 1);
+
+    for (let i = 0; i < bandCount; i++) {
+      const y = gap + i * (bandHeight + gap);
+      // Band highlight
+      const bandGrad = ctx.createLinearGradient(0, y, 0, y + bandHeight);
+      bandGrad.addColorStop(0, "#5d4e3a");
+      bandGrad.addColorStop(0.3, "#7a6a4e");
+      bandGrad.addColorStop(0.7, "#7a6a4e");
+      bandGrad.addColorStop(1, "#5d4e3a");
+      ctx.fillStyle = bandGrad;
+      ctx.fillRect(20, y, canvas.width - 40, bandHeight);
+
+      // Band shadow
+      ctx.fillStyle = "rgba(20, 15, 10, 0.3)";
+      ctx.fillRect(20, y + bandHeight - 2, canvas.width - 40, 2);
+    }
+
+    // Gold tooling lines on bands
+    ctx.strokeStyle = "#c9a84c";
+    ctx.lineWidth = 1;
+    for (let i = 0; i < bandCount; i++) {
+      const y = gap + i * (bandHeight + gap) + bandHeight / 2;
+      ctx.beginPath();
+      ctx.moveTo(30, y);
+      ctx.lineTo(canvas.width - 30, y);
+      ctx.stroke();
+    }
+  }
+  tex.colorSpace = SRGBColorSpace;
+  tex.flipY = false;
+  tex.wrapS = ClampToEdgeWrapping;
+  tex.wrapT = ClampToEdgeWrapping;
+  tex.minFilter = LinearFilter;
+  tex.magFilter = LinearFilter;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * GLB 里书皮是单材质单 primitive，侧面 UV 会采到贴图内部，
+ * 所以插画会被抹到书板厚度上。按法线/位置把索引重排成三段并加 group，
+ * 之后就能给正面、侧面、书脊各挂一份材质。
+ * cover_top 没有 morph target，重排索引是安全的。
+ */
+function groupCoverGeometry(geo: BufferGeometry) {
+  if (geo.userData.coverGrouped) return;
+  const index = geo.getIndex();
+  const nor = geo.getAttribute("normal");
+  const pos = geo.getAttribute("position");
+  if (!index || !nor || !pos) return;
+
+  const face: number[] = [];
+  const edge: number[] = [];
+  const spine: number[] = [];
+  for (let t = 0; t < index.count; t += 3) {
+    const a = index.getX(t);
+    const b = index.getX(t + 1);
+    const c = index.getX(t + 2);
+    const ny = (nor.getY(a) + nor.getY(b) + nor.getY(c)) / 3;
+    const tri = [a, b, c];
+    if (Math.abs(ny) > 0.7) {
+      face.push(...tri);
+      continue;
+    }
+    const nx = (nor.getX(a) + nor.getX(b) + nor.getX(c)) / 3;
+    const cx = (pos.getX(a) + pos.getX(b) + pos.getX(c)) / 3;
+    // 书脊在 x≈0 那一侧：法线朝外指向 -x，或整片贴着 x 原点
+    if (nx < -0.5 || cx < 0.03) spine.push(...tri);
+    else edge.push(...tri);
+  }
+
+  geo.setIndex([...face, ...edge, ...spine]);
+  geo.clearGroups();
+  geo.addGroup(0, face.length, COVER_SLOT_FACE);
+  geo.addGroup(face.length, edge.length, COVER_SLOT_EDGE);
+  geo.addGroup(face.length + edge.length, spine.length, COVER_SLOT_SPINE);
+  geo.userData.coverGrouped = true;
+}
+
+/**
+ * 棚拍环境：中性亮底的摄影棚 + 顶部主柔光箱 + 侧补光 + 地面反弹 + 边缘勾光。
+ * 比 RoomEnvironment 干净——房间环境的家具色块会被封面覆膜反射出来，
+ * 在大面积印刷品上读作脏；但底子必须够亮，
+ * 内页是漫反射为主的纸，环境一暗就整片压成灰。
+ * 增加：边缘勾光、戏剧性背光、更精细的高光控制
+ */
+function makeStudioEnvironment(): Scene {
+  const env = new Scene();
+  env.background = new Color(0xd8dadd);
+
+  const panelGeo = new PlaneGeometry(1, 1);
+  const panel = (
+    color: number,
+    intensity: number,
+    scale: [number, number],
+    position: [number, number, number],
+    lookAt: [number, number, number],
+  ) => {
+    const mesh = new Mesh(
+      panelGeo,
+      new MeshBasicMaterial({ color: new Color(color).multiplyScalar(intensity) }),
+    );
+    mesh.scale.set(scale[0], scale[1], 1);
+    mesh.position.set(...position);
+    mesh.lookAt(...lookAt);
+    env.add(mesh);
+  };
+
+  // 主光：正上方偏前的大柔光箱，宽幅所以高光是一条带而不是一个点
+  panel(0xffffff, 6.2, [7, 3.4], [0, 5.2, 2.2], [0, 0, 0]);
+  // 侧补：左侧稍冷，压住主光背面的死黑
+  panel(0xdfe8f5, 1.5, [4, 4], [-5, 1.4, 1.6], [0, 0, 0]);
+  // 地面反弹：中性灰，给书板下缘一点回光
+  panel(0xb8b2a8, 0.9, [9, 9], [0, -3.4, 0], [0, 1, 0]);
+  // 边缘勾光（后上方）：勾勒书脊和封面边缘轮廓
+  panel(0xfff8f0, 2.8, [3, 2], [0, 4.5, -3.5], [0, 0, 0]);
+  // 戏剧性顶光（更窄更亮）：制造封面压纹的清晰高光带
+  panel(0xffffff, 4.5, [2.5, 1.2], [0, 6, 1.5], [0, 0, 0]);
+  // 书脊侧向补光：强化书脊凸起带的立体感
+  panel(0xe8dcc8, 1.2, [2, 5], [-3.2, 0.5, 0], [0, 0, 0]);
+
+  return env;
+}
+
 export function createPhotoAlbum(options: PhotoAlbumOptions): BookController {
   const {
     hostEl,
@@ -531,25 +874,36 @@ export function createPhotoAlbum(options: PhotoAlbumOptions): BookController {
   renderer.domElement.style.inset = "0";
   renderer.domElement.style.touchAction = "none";
 
-  // 室内环境贴图：给 clearcoat / roughness 一个可反射的对象。
-  // 强度压低——晃动书本时扫过表面的镜面高光主要来自这里和 spotLight。
+  // 棚拍环境贴图：只有柔光箱，不像 RoomEnvironment 会把家具色块映到封面上。
+  // 封面的宽幅高光带主要来自这里。
   const pmrem = new PMREMGenerator(renderer);
-  const envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
+  const studioEnv = makeStudioEnvironment();
+  const envRT = pmrem.fromScene(studioEnv, 0.06);
   scene.environment = envRT.texture;
-  scene.environmentIntensity = 0.6;
+  scene.environmentIntensity = 0.95;
   pmrem.dispose();
+  studioEnv.traverse((o) => {
+    if (o instanceof Mesh) {
+      o.geometry.dispose();
+      disposeMaterial(o.material);
+    }
+  });
 
-  // 亮度尽量交给没有镜面项的 ambient，方向光/聚光只留够勾形体的量，
-  // 否则书本一晃高光就扫过整个封面，细节直接过曝。
-  const ambLight = new AmbientLight(0xfff6ea, 0.76);
+  // 棚拍环境只提供高光形状，绝对亮度和暖调仍旧靠这组直接光，
+  // 否则内页的暖奶油纸会被中性环境洗成灰。
+  const ambLight = new AmbientLight(0xfff6ea, 0.6);
   scene.add(ambLight);
-  const dirLight = new DirectionalLight(0xfff3e0, 1.02);
+  const dirLight = new DirectionalLight(0xfff3e0, 1.2);
   dirLight.position.set(0.55, 4.2, 1.4);
   scene.add(dirLight);
-  const fillLight = new DirectionalLight(0xe8f0ff, 0.32);
+  const fillLight = new DirectionalLight(0xe8f0ff, 0.25);
   fillLight.position.set(-2.2, 1.5, 2.4);
   scene.add(fillLight);
-  const spotLight = new SpotLight(0xffffff, 0.12);
+  // Rim light for book edges - creates beautiful edge highlight on spine and cover edges
+  const rimLight = new DirectionalLight(0xfff8e8, 0.8);
+  rimLight.position.set(0, 2.5, -3);
+  scene.add(rimLight);
+  const spotLight = new SpotLight(0xffffff, 0.1);
   spotLight.position.set(0.4, 1.6, 5.2);
   spotLight.angle = Math.PI / 4.5;
   spotLight.penumbra = 0.62;
@@ -580,6 +934,8 @@ export function createPhotoAlbum(options: PhotoAlbumOptions): BookController {
   const pageFaceMaterials: MeshStandardMaterial[] = [];
   let coverMaterial: MeshStandardMaterial | null = null;
   let backCoverMaterial: MeshStandardMaterial | null = null;
+  let boardEdgeMaterial: MeshStandardMaterial | null = null;
+  let spineMaterial: MeshStandardMaterial | null = null;
   let sharedRoughness: Texture | null = null;
   let sharedBump: Texture | null = null;
   let sharedNormal: Texture | null = null;
@@ -587,6 +943,13 @@ export function createPhotoAlbum(options: PhotoAlbumOptions): BookController {
   const sleeveMask = makeSleeveMaskTexture();
   /** 薄膜皱褶法线，所有内页共用 */
   const filmNormal = makeFilmNormalTexture();
+
+  // Procedural textures for enhanced book realism (generated once at startup)
+  let fabricNormal: Texture;
+  let leatherNormal: Texture;
+  let paperFiberNormal: Texture;
+  let spineBandsTexture: Texture;
+
   let groundPlane: Mesh | null = null;
 
   const cornerMarker = new Mesh(new PlaneGeometry(2.2, 1.25));
@@ -609,9 +972,12 @@ export function createPhotoAlbum(options: PhotoAlbumOptions): BookController {
   const mouseEased = { x: 0, y: 0 };
   const mouseRaw = { x: 0, y: 0 };
 
-  // 封面/封底固定，不进用户照片队列
+  // 封面可换、封底固定，两者都不进用户照片队列
   let coverTexture: Texture | null = null;
   let backCoverTexture: Texture | null = null;
+  /** 切换相册时连点：只让最后一次请求落地，避免慢的那次盖掉快的那次 */
+  let coverRequest = 0;
+  let photoRequest = 0;
 
   /**
    * 对开内页照片：严格按阅读顺序的可见面队列 photoFaces。
@@ -673,24 +1039,65 @@ export function createPhotoAlbum(options: PhotoAlbumOptions): BookController {
         normalScale: new Vector2(0.28, 0.28),
         bumpMap: sharedBump ?? undefined,
         bumpScale: 0.008,
+        // 添加纸张纤维法线增强真实感
+        // normalMap second layer would need custom shader, use bump for subtle fiber texture
+        // Simulate subtle subsurface scattering via transmission on thin geometry
+        transmission: 0.02,
+        thickness: 0.001,
+        attenuationDistance: 0.1,
+        attenuationColor: new Color(0xfff5e0),
         side: DoubleSide,
       }),
     );
   }
 
   function makeCoverMaterial(map: Texture): MeshStandardMaterial {
-    return new MeshStandardMaterial({
+    return new MeshPhysicalMaterial({
       map,
-      // 封面面积最大，晃动时的大片反光基本都是它贡献的：
-      // metalness 拉到接近 0、roughness 放宽，让高光摊开而不是聚成一块白。
+      // 印刷品覆膜：几乎无金属性，roughness 落在半哑光覆膜区间。
+      // 环境反射压到 0.42——封面面积最大，反射一强插画就被洗白。
       metalness: 0.02,
-      roughness: 0.62,
-      envMapIntensity: 0.62,
-      roughnessMap: sharedRoughness ?? undefined,
-      normalMap: sharedNormal ?? undefined,
-      normalScale: new Vector2(0.38, 0.38),
+      roughness: 0.54,
+      envMapIntensity: 0.42,
+      // 覆膜只需要极轻的起伏勾出压光的不匀，normal 会过头，所以只留 bump
+      bumpMap: sharedBump ?? undefined,
+      bumpScale: 0.004,
+      // 使用皮革纹理法线贴图模拟高级相册封面材质，normalScale 增大以增强立体感
+      normalMap: leatherNormal,
+      normalScale: new Vector2(0.35, 0.35),
+      // 轻微清漆层模拟覆膜
+      clearcoat: 0.3,
+      clearcoatRoughness: 0.25,
+    });
+  }
+
+  /** 书板切口：裱纸的米白，低彩度、无贴图，只靠 bump 给一点纸叠的糙感 */
+  function makeBoardEdgeMaterial(): MeshStandardMaterial {
+    return new MeshStandardMaterial({
+      color: 0xdcd6cb,
+      metalness: 0,
+      roughness: 0.86,
+      envMapIntensity: 0.3,
+      bumpMap: sharedBump ?? undefined,
+      bumpScale: 0.006,
+      // 纸张切边法线
+      normalMap: paperFiberNormal,
+      normalScale: new Vector2(0.1, 0.1),
+    });
+  }
+
+  /** 书脊：同一批裱纸但常年受力更暗，压一档亮度和反射区分出来 */
+  function makeSpineMaterial(): MeshStandardMaterial {
+    return new MeshStandardMaterial({
+      color: 0xc8c1b5,
+      metalness: 0.05,
+      roughness: 0.9,
+      envMapIntensity: 0.24,
       bumpMap: sharedBump ?? undefined,
       bumpScale: 0.01,
+      // 书脊凸起带/压线法线
+      normalMap: spineBandsTexture,
+      normalScale: new Vector2(0.2, 0.2),
     });
   }
 
@@ -744,8 +1151,11 @@ export function createPhotoAlbum(options: PhotoAlbumOptions): BookController {
     }
     if (!coverMaterial) coverMaterial = makeCoverMaterial(coverTexture);
     else setMaterialMap(coverMaterial, coverTexture);
-    if (!backCoverMaterial) backCoverMaterial = makeCoverMaterial(backCoverTexture);
-    else setMaterialMap(backCoverMaterial, backCoverTexture);
+    if (!backCoverMaterial) {
+      backCoverMaterial = makeCoverMaterial(backCoverTexture);
+    } else setMaterialMap(backCoverMaterial, backCoverTexture);
+    if (!boardEdgeMaterial) boardEdgeMaterial = makeBoardEdgeMaterial();
+    if (!spineMaterial) spineMaterial = makeSpineMaterial();
   }
 
   /**
@@ -771,19 +1181,28 @@ export function createPhotoAlbum(options: PhotoAlbumOptions): BookController {
   }
 
   function applyCoverMaterials() {
+    const edge = boardEdgeMaterial;
+    const spine = spineMaterial;
+    if (!edge || !spine) return;
+    // 侧面/书脊各自一份材质，才不会跟着封面 UV 把插画糊到书板厚度上
+    const assign = (mesh: Mesh, faceMat: MeshStandardMaterial) => {
+      groupCoverGeometry(mesh.geometry);
+      mesh.material = [faceMat, edge, spine];
+    };
+
     if (coverMaterial) {
-      if (coverTop instanceof Mesh) coverTop.material = coverMaterial;
+      if (coverTop instanceof Mesh) assign(coverTop, coverMaterial);
       else {
         coverTop?.traverse((obj) => {
           if (obj instanceof Mesh && (obj.name === "cover_top" || obj === coverTop)) {
-            obj.material = coverMaterial!;
+            assign(obj, coverMaterial!);
           }
         });
       }
     }
     if (backCoverMaterial && coverBack) {
       coverBack.traverse((obj) => {
-        if (obj instanceof Mesh) obj.material = backCoverMaterial!;
+        if (obj instanceof Mesh) assign(obj, backCoverMaterial!);
       });
     }
   }
@@ -1208,6 +1627,9 @@ export function createPhotoAlbum(options: PhotoAlbumOptions): BookController {
     // 先建翻页时间轴（末页会卸掉 top），再按可见阅读顺序绑照片面
     setupFlipTimeline();
     rebuildPhotoFaces();
+
+    // Create page edge meshes for gilt/paper edge effect - DISABLED (causing strange line)
+    // createPageEdgeMeshes();
   }
 
   function modelsLoadedCheck() {
@@ -1215,56 +1637,61 @@ export function createPhotoAlbum(options: PhotoAlbumOptions): BookController {
     setupPages();
     applyMaterialsToMeshes();
     resize();
-    // landing pose: slightly open preview like original progress .45 then animate to 0
-    flipTimeline.progress(0.45);
-    const e = 0.75;
-    gsap.from([dirLight, ambLight, spotLight], {
-      delay: 0.4 + e,
-      intensity: 0,
-      duration: 4,
-      ease: "sine.inOut",
-    });
-    gsap.to(dirLight.position, {
-      z: 2.68,
-      delay: 2 + e,
-      duration: 4,
-      ease: "sine.inOut",
-    });
-    gsap.from(cameraLookAt.position, {
-      y: 0.75,
-      delay: 0.4 + e,
-      duration: 4,
-      ease: "power1.inOut",
-    });
-    gsap.from(bookWrapper.position, {
-      y: 0,
-      delay: 0.4 + e,
-      duration: 6,
-      ease: "power1.inOut",
-    });
-    gsap.fromTo(
-      cameraWrapper.position,
-      { z: 10 },
-      { z: 0, delay: 0.4 + e, duration: 5.5, ease: "power1.inOut" },
-    );
-    gsap.to(flipTimeline, {
-      progress: 0,
-      delay: 0.4 + e,
-      duration: 4,
-      ease: "power2.inOut",
-      onComplete: () => {
-        // ready for enter
-      },
-    });
-    gsap.from(bookWrapper.rotation, {
-      z: 0,
-      delay: 0.4 + e,
-      duration: 6,
-      ease: "power1.inOut",
-    });
+    // 直接停在入场动画原本的落地姿态：合拢、斜放的相册，不做翻书/推镜过渡
+    dirLight.position.z = 2.68;
 
     onReady?.();
     checkNotify();
+  }
+
+  /** 加载封面图；比例已经是书皮比例就直接用原图，否则补边重绘 */
+  function loadCoverTexture(url: string): Promise<Texture | null> {
+    return new Promise((resolve) => {
+      textureLoader.load(
+        url,
+        (raw) => {
+          const img = raw.image as
+            | HTMLImageElement
+            | HTMLCanvasElement
+            | ImageBitmap
+            | undefined;
+          if (!img) {
+            resolve(configurePhotoTexture(raw, anisotropy));
+            return;
+          }
+          const { w, h } = getImageSize(img);
+          if (Math.abs(w / h - COVER_ASPECT) < 0.005) {
+            resolve(configurePhotoTexture(raw, anisotropy));
+            return;
+          }
+          const composed = composeCoverArt(img, anisotropy);
+          raw.dispose();
+          resolve(composed);
+        },
+        undefined,
+        () => resolve(null),
+      );
+    });
+  }
+
+  async function setCover(url: string) {
+    const token = ++coverRequest;
+    const next = await loadCoverTexture(url);
+    if (!next) {
+      onError?.(`封面加载失败: ${url}`);
+      return;
+    }
+    // 连点切换时只保留最后一次请求的结果
+    if (destroyed || token !== coverRequest) {
+      next.dispose();
+      return;
+    }
+    const oldMap = coverTexture;
+    coverTexture = next;
+    if (coverMaterial) setMaterialMap(coverMaterial, next);
+    else buildCoverMaterials();
+    applyCoverMaterials();
+    if (oldMap && oldMap !== next) oldMap.dispose();
   }
 
   function loadPaperMaps() {
@@ -1272,10 +1699,23 @@ export function createPhotoAlbum(options: PhotoAlbumOptions): BookController {
     const useNormal = maxTex > 8;
     anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
 
+    // Generate procedural textures for enhanced realism
+    fabricNormal = makeFabricNormalTexture();
+    fabricNormal.anisotropy = anisotropy;
+
+    leatherNormal = makeLeatherNormalTexture();
+    leatherNormal.anisotropy = anisotropy;
+
+    paperFiberNormal = makePaperFiberNormalTexture();
+    paperFiberNormal.anisotropy = anisotropy;
+
+    spineBandsTexture = makeSpineBandsTexture();
+    spineBandsTexture.anisotropy = anisotropy;
+
     const loads: Promise<void>[] = [];
 
     loads.push(
-      new Promise((resolve, reject) => {
+      new Promise<void>((resolve, reject) => {
         textureLoader.load(
           `${ASSET_BASE}/textures/roughness.jpg`,
           (t) => {
@@ -1335,6 +1775,9 @@ export function createPhotoAlbum(options: PhotoAlbumOptions): BookController {
                 map: t,
                 roughness: 0.7,
                 metalness: 1,
+                // 背景板是块朝相机的金属镜面，会把棚拍主柔光箱整片映出来。
+                // 压低它对环境的采样，舞台才留得住暗调，书本才是画面里唯一的亮部。
+                envMapIntensity: 0.12,
               }),
             );
             groundPlane.position.y = 16;
@@ -1347,19 +1790,12 @@ export function createPhotoAlbum(options: PhotoAlbumOptions): BookController {
       }),
     );
 
-    // default cover / back cover — fixed, never replaced by user photos
+    // 封面可换（options.coverUrl / setCover），封底固定；两者都不进用户照片队列
     loads.push(
-      new Promise((resolve) => {
-        textureLoader.load(
-          `${ASSET_BASE}/images/cover.png`,
-          (t) => {
-            configurePhotoTexture(t, anisotropy);
-            coverTexture = t;
-            resolve();
-          },
-          undefined,
-          () => resolve(),
-        );
+      loadCoverTexture(
+        options.coverUrl ?? `${ASSET_BASE}/images/cover.png`,
+      ).then((t) => {
+        if (t) coverTexture = t;
       }),
     );
     loads.push(
@@ -1562,6 +1998,7 @@ export function createPhotoAlbum(options: PhotoAlbumOptions): BookController {
     urls: string[],
     mode: "append" | "replace" = "append",
   ) {
+    const token = ++photoRequest;
     ensureInteriorPlaceholders();
     const cap = interiorCapacity();
 
@@ -1586,6 +2023,8 @@ export function createPhotoAlbum(options: PhotoAlbumOptions): BookController {
 
     // 按选择顺序串行写入槽位，避免并发完成顺序干扰排查，并保证左→右依次落图
     for (let offset = 0; offset < limited.length; offset++) {
+      // 切相册时上一本的图可能还在排队，过期就停下，否则两本的照片会混在一起
+      if (destroyed || token !== photoRequest) break;
       const index = start + offset;
       const url = limited[offset];
       await new Promise<void>((resolve) => {
@@ -1742,6 +2181,8 @@ export function createPhotoAlbum(options: PhotoAlbumOptions): BookController {
     for (const m of pageFaceMaterials) disposeMaterial(m);
     disposeMaterial(coverMaterial ?? undefined);
     disposeMaterial(backCoverMaterial ?? undefined);
+    disposeMaterial(boardEdgeMaterial ?? undefined);
+    disposeMaterial(spineMaterial ?? undefined);
     sharedRoughness?.dispose();
     sharedBump?.dispose();
     sharedNormal?.dispose();
@@ -1771,6 +2212,7 @@ export function createPhotoAlbum(options: PhotoAlbumOptions): BookController {
     getPageCount: () => maxPageIndex,
     setPhotos,
     clearPhotos,
+    setCover,
     openBook,
   };
 }

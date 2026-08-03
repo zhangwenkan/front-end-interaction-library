@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   createPhotoAlbum,
@@ -9,15 +10,30 @@ import styles from "./photo-album.module.css";
 
 const SHEET_COUNT = 4;
 
-export function PhotoAlbum() {
+export type AlbumOption = {
+  id: string;
+  name: string;
+  cover: string;
+  photos: string[];
+};
+
+export function PhotoAlbum({ albums = [] }: { albums?: AlbumOption[] }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<HTMLDivElement>(null);
   const controllerRef = useRef<BookController | null>(null);
   const objectUrlsRef = useRef<string[]>([]);
+  /** 每本相册被用户改过的内页清单；没有记录就用该册目录里的图 */
+  const overridesRef = useRef(new Map<string, string[]>());
   const startedRef = useRef(false);
+
+  const [activeId, setActiveId] = useState(albums[0]?.id ?? "");
+  const active = albums.find((album) => album.id === activeId) ?? null;
+  const initialAlbumRef = useRef(active);
 
   const [ready, setReady] = useState(false);
   const [opened, setOpened] = useState(false);
+  const [switching, setSwitching] = useState(false);
+  const [hasOverride, setHasOverride] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pageIndex, setPageIndex] = useState(0);
   const [pageCount, setPageCount] = useState(SHEET_COUNT + 1);
@@ -39,12 +55,15 @@ export function PhotoAlbum() {
     const dragEl = dragRef.current;
     if (!hostEl || !dragEl || startedRef.current) return;
 
+    const initial = initialAlbumRef.current;
     startedRef.current = true;
     try {
       const controller = createPhotoAlbum({
         hostEl,
         dragEl,
         sheetCount: SHEET_COUNT,
+        coverUrl: initial?.cover,
+        photos: initial?.photos,
         onReady: () => {
           setReady(true);
           setPageCount(controller.getPageCount());
@@ -75,60 +94,86 @@ export function PhotoAlbum() {
     };
   }, [mounted, startEngine, revokeObjectUrls]);
 
-  function handleOpen() {
-    controllerRef.current?.openBook();
-    setOpened(true);
+  const applyPhotos = useCallback(async (list: string[]) => {
+    const controller = controllerRef.current;
+    if (!controller) return null;
+    if (list.length === 0) {
+      controller.clearPhotos();
+      setPhotoCount(0);
+      return { start: 0, written: 0, capacity: 0 };
+    }
+    const result = await controller.setPhotos(list, "replace");
+    setPhotoCount(result.written);
+    return result;
+  }, []);
+
+  function describeFill(start: number, written: number) {
+    if (written === 0) return "内页已满，请先清空";
+    const side = (slot: number) =>
+      `${Math.floor(slot / 2) + 1}开·${slot % 2 === 0 ? "左" : "右"}`;
+    return written === 1
+      ? `已放入 ${side(start)}`
+      : `已放入 ${side(start)} → ${side(start + written - 1)}`;
+  }
+
+  async function handleSelectAlbum(album: AlbumOption) {
+    if (album.id === activeId || switching) return;
+    setActiveId(album.id);
+    setSwitching(true);
+    setLastFill("");
+    const override = overridesRef.current.get(album.id);
+    setHasOverride(!!override);
+    try {
+      await controllerRef.current?.setCover(album.cover);
+      await applyPhotos(override ?? album.photos);
+    } finally {
+      setSwitching(false);
+    }
   }
 
   async function handleFiles(
     files: FileList | null,
     mode: "append" | "replace",
   ) {
-    if (!files?.length || !controllerRef.current) return;
+    if (!files?.length || !active) return;
     // FileList 已是选择顺序；保持该顺序写入 左→右→下一开左…
-    const list = Array.from(files).filter((f) => f.type.startsWith("image/"));
-    if (!list.length) return;
+    const picked = Array.from(files).filter((f) => f.type.startsWith("image/"));
+    if (!picked.length) return;
 
-    if (mode === "replace") {
-      revokeObjectUrls();
-    }
-
-    const urls: string[] = [];
-    for (const file of list) {
+    const urls = picked.map((file) => {
       const url = URL.createObjectURL(file);
-      urls.push(url);
       objectUrlsRef.current.push(url);
-    }
+      return url;
+    });
 
-    const result = await controllerRef.current.setPhotos(urls, mode);
-    setPhotoCount((prev) =>
+    const base =
       mode === "replace"
-        ? result.written
-        : Math.min(result.capacity, prev + result.written),
-    );
-    if (result.written > 0) {
-      const from = result.start;
-      const to = result.start + result.written - 1;
-      const side = (s: number) =>
-        `${Math.floor(s / 2) + 1}开·${s % 2 === 0 ? "左" : "右"}`;
-      setLastFill(
-        result.written === 1
-          ? `已放入 ${side(from)}`
-          : `已放入 ${side(from)} → ${side(to)}`,
-      );
-    } else {
-      setLastFill("内页已满，请先清空");
-    }
+        ? []
+        : (overridesRef.current.get(active.id) ?? active.photos);
+    const next = [...base, ...urls];
+    overridesRef.current.set(active.id, next);
+    setHasOverride(true);
+
+    const result = await applyPhotos(next);
+    if (result) setLastFill(describeFill(result.start, result.written));
   }
 
-  function handleClear() {
-    controllerRef.current?.clearPhotos();
-    revokeObjectUrls();
-    setPhotoCount(0);
-    setLastFill("已清空内页照片");
+  async function handleClear() {
+    if (!active) return;
+    overridesRef.current.delete(active.id);
+    setHasOverride(false);
+    await applyPhotos(active.photos);
+    setLastFill(
+      active.photos.length > 0 ? "已恢复本册目录照片" : "已清空内页照片",
+    );
   }
 
   const hintHidden = !ready || opened || !!error;
+
+  function handleOpen() {
+    controllerRef.current?.openBook();
+    setOpened(true);
+  }
 
   return (
     <div
@@ -145,7 +190,8 @@ export function PhotoAlbum() {
         <div className={styles.meta}>
           <p className={styles.kicker}>PhotoAlbum · Three.js · GSAP</p>
           <p className={styles.title}>
-            立体对开相册 · 原书 morph 翻页 · 左右各一张照片
+            {active ? `${active.name}相册` : "立体对开相册"} · 原书 morph 翻页 ·
+            左右各一张照片
           </p>
         </div>
 
@@ -156,7 +202,7 @@ export function PhotoAlbum() {
               type="file"
               accept="image/*"
               multiple
-              disabled={!ready}
+              disabled={!ready || switching}
               onChange={(e) => {
                 void handleFiles(e.target.files, "append");
                 e.currentTarget.value = "";
@@ -169,7 +215,7 @@ export function PhotoAlbum() {
               type="file"
               accept="image/*"
               multiple
-              disabled={!ready}
+              disabled={!ready || switching}
               onChange={(e) => {
                 void handleFiles(e.target.files, "replace");
                 e.currentTarget.value = "";
@@ -178,8 +224,8 @@ export function PhotoAlbum() {
           </label>
           <button
             type="button"
-            disabled={!ready || photoCount === 0}
-            onClick={handleClear}
+            disabled={!ready || switching || !hasOverride}
+            onClick={() => void handleClear()}
           >
             清空
           </button>
@@ -205,11 +251,39 @@ export function PhotoAlbum() {
         </div>
       </div>
 
+      {albums.length > 0 ? (
+        <div className={styles.shelf} role="tablist" aria-label="选择相册">
+          {albums.map((album) => {
+            const current = album.id === activeId;
+            return (
+              <button
+                key={album.id}
+                type="button"
+                role="tab"
+                aria-selected={current}
+                className={`${styles.shelfItem} ${current ? styles.shelfItemActive : ""}`}
+                disabled={!ready || switching}
+                onClick={() => void handleSelectAlbum(album)}
+              >
+                <Image
+                  className={styles.shelfThumb}
+                  src={album.cover}
+                  alt={album.name}
+                  width={112}
+                  height={150}
+                />
+                <span className={styles.shelfName}>{album.name}</span>
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+
       <div
         className={`${styles.hint} ${hintHidden ? styles.hintHidden : ""}`}
         aria-hidden={hintHidden}
       >
-        点「打开相册」后翻页；添加照片按 左→右 依次填入对开页
+        点「打开相册」后翻页；下方书架切换国家
       </div>
 
       <button
