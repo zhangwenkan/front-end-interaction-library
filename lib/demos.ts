@@ -126,6 +126,15 @@ export const demos: DemoEntry[] = [
     status: "ready",
     href: "/demos/photo-album",
   },
+  {
+    slug: "fieldbook",
+    title: "Fieldbook",
+    subtitle: "3D 立体翻页 · 参数化书页几何 · 封面贴纸 · 沟槽/书脊铰链",
+    source: "Three.js · R3F",
+    tags: ["book", "3d", "page-turn", "sticker", "editor"],
+    status: "ready",
+    href: "/demos/fieldbook",
+  },
 ];
 
 export function getDemo(slug: string) {
