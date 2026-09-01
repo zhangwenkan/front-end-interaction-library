@@ -21,5 +21,3 @@ export const STICKER_SEEDS: StickerSeed[] = [
     url: "/fieldbook/stickers/tokyo-tower.png",
   },
 ];
-
-export const MAX_STICKERS = 20;

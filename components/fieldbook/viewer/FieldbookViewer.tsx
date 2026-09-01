@@ -259,12 +259,10 @@ export function FieldbookViewer({
   spreads: spreadSeeds,
   stickers: stickerSeeds,
   coverStickers: initialCoverStickers,
-  onBack,
 }: {
   spreads: { id: string; url: string }[];
   stickers: { id: string; url: string; width: number; height: number }[];
   coverStickers: CoverSticker[];
-  onBack: () => void;
 }) {
   const [viewerState, setViewerState] = useState<number>(VIEWER_STATE.closed);
   const [index, setIndex] = useState(-1);
@@ -432,9 +430,6 @@ export function FieldbookViewer({
           <p>
             Enable hardware acceleration in your browser, then reload the prototype.
           </p>
-          <button className="button button--light" onClick={onBack}>
-            Return to editor
-          </button>
         </div>
       </div>
     );
@@ -492,15 +487,6 @@ export function FieldbookViewer({
             ) : (
               <svg viewBox="0 0 16 16" fill="currentColor"><path d="M2 2v4h1.5V4.5L5.5 6.5 7 5 5 3h1V2H2zM10 2v1h1l2 2-1.5 1.5L13 7.5 14 7V2h-4zM7 9l-1.5 1.5L4 9H2.5v4H6v-1.5H4.5L6 11l1.5-1.5L9 11l1.5-1.5L12 11v1.5h-2V14h4V9h-4z"/></svg>
             )}
-          </button>
-          <button
-            className="viewer-edit"
-            type="button"
-            aria-label="Edit spreads"
-            onClick={onBack}
-          >
-            <svg viewBox="0 0 16 16" fill="currentColor"><path d="M12.5 0a2.5 2.5 0 012.5 2.5v11a2.5 2.5 0 01-2.5 2.5h-9A2.5 2.5 0 011 13.5v-11A2.5 2.5 0 013.5 0h9zM3 3.5v5h10v-5H3zm0 7v1.5h10v-1.5H3zm0 3V15h1.5v-1.5H3zm3 0V15h1.5v-1.5H6zm3 0V15h1.5v-1.5H9z"/></svg>
-            <span>Edit spreads</span>
           </button>
         </div>
       </header>
